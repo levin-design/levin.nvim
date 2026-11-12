@@ -1,6 +1,6 @@
 # levin.nvim
 
-基于 [LazyVim](https://github.com/LazyVim/LazyVim) 的个人 Neovim 配置。以 LazyVim v16 为底座，保留其开箱即用的默认体验，并针对 Git 工作流（diff、worktree、submodule）、符号导航、配色主题与 LSP 右键菜单做了增强，同时提供 Go 语言支持；GitHub Copilot 相关插件已禁用。
+基于 [LazyVim](https://github.com/LazyVim/LazyVim) 的个人 Neovim 配置。以 LazyVim v16 为底座，保留其开箱即用的默认体验，并针对 Git 工作流（diff、worktree、submodule）、符号导航、诊断与 LSP 信息浮窗、配色主题与 LSP 右键菜单做了增强，同时提供 Go 语言支持；GitHub Copilot 相关插件已禁用。
 
 - 仓库地址（SSH）：`git@github.com:levin-design/levin.nvim.git`
 - 仓库地址（HTTPS）：<https://github.com/levin-design/levin.nvim>
@@ -18,6 +18,7 @@
 - git-worktree.nvim：基于 Telescope 的 Git worktree 浏览、创建与切换。
 - telescope-git-submodules.nvim：浏览子模块，并可在 toggleterm 中打开 lazygit。
 - outline.nvim：符号大纲侧边栏。
+- eagle.nvim：按 `<Tab>` 在光标处打开浮动窗口，显示诊断与 LSP 悬停信息。
 - 配色主题：内置 catppuccin、tokyonight、gruvbox、kanagawa、rose-pine 与 onedark 六套主题，默认使用 onedark。
 - LSP 右键菜单：LSP 附加到缓冲区后，右键弹出菜单（PopUp）中提供定义、实现、引用、重命名与悬停操作。
 - 启用 LazyVim extras：`lang.go`（Go 语言支持）。`ai.copilot` extra 仍保留在 `lazyvim.json` 中，但 `copilot.lua` 与 `blink-copilot` 已在 `lua/plugins/disable.lua` 中禁用，当前不加载 Copilot 补全。
@@ -99,6 +100,7 @@ lazy.nvim 会自动 bootstrap，并根据 `lua/config/lazy.lua` 安装 LazyVim �
         ├── colorscheme.lua  # 配色主题与默认配色
         ├── diffview.lua     # diffview.nvim
         ├── disable.lua      # 禁用 copilot.lua 与 blink-copilot
+        ├── eagle.lua        # eagle.nvim 诊断 / LSP 信息浮窗
         ├── example.lua      # LazyVim starter 示例（未启用）
         ├── git.lua          # git-worktree + telescope-git-submodules
         ├── outline.lua      # outline.nvim
@@ -115,6 +117,7 @@ lazy.nvim 会自动 bootstrap，并根据 `lua/config/lazy.lua` 安装 LazyVim �
 | [ThePrimeagen/git-worktree.nvim](https://github.com/ThePrimeagen/git-worktree.nvim) | 浏览、创建、切换 Git worktree（Telescope 扩展） | `<leader>gw` → `:Telescope git_worktree git_worktrees`<br>`<leader>gn` → `:Telescope git_worktree create_git_worktree` |
 | [agoodshort/telescope-git-submodules.nvim](https://github.com/agoodshort/telescope-git-submodules.nvim) | 浏览 submodule，选中后可在 toggleterm 中打开 lazygit | `<leader>gs` → `:Telescope git_submodules`（键位存在冲突，见下文） |
 | [hedyhli/outline.nvim](https://github.com/hedyhli/outline.nvim) | 符号大纲侧边栏 | `<leader>o` 切换<br>`:Outline`、`:OutlineOpen`、`:OutlineClose` |
+| [soulis-1256/eagle.nvim](https://github.com/soulis-1256/eagle.nvim) | 在浮动窗口中显示光标处的诊断与 LSP 悬停信息 | `<Tab>` → `:EagleWin`（打开 / 进入 / 关闭）<br>`:EagleWin` 手动执行<br>`:EagleWinToggleHeaders` 切换标题栏 |
 
 补充说明：
 
@@ -122,7 +125,9 @@ lazy.nvim 会自动 bootstrap，并根据 `lua/config/lazy.lua` 安装 LazyVim �
 - git-worktree.nvim 依赖 `telescope.nvim` 与 `plenary.nvim`，配置了 `update_on_change = true`：切换 worktree 后会尝试把当前缓冲区切换到新 worktree 中的同名文件；找不到时执行默认的 `e .` 打开新 worktree 根目录。
 - telescope-git-submodules.nvim 依赖 `telescope.nvim` 与 `toggleterm.nvim`。插件默认 `git_cmd = "lazygit"`，因此需要在系统中安装 lazygit 才能打开 Git TUI。
 - outline.nvim 通过 `lazy = true`、`cmd` 与 `keys` 懒加载，`opts = {}` 使用插件默认配置。
-- 以上插件只在触发命令或快捷键时加载，不占用启动时间。
+- eagle.nvim 在启动时执行 `require("eagle").setup({ keyboard_mode = true })`，并创建普通模式 `<Tab>` → `:EagleWin` 映射。键盘模式下：光标处有诊断或 LSP 信息时按 `<Tab>` 打开浮窗，再按 `<Tab>` 进入浮窗，在浮窗内按 `<Tab>` 关闭；移动光标会关闭未聚焦的浮窗。
+- eagle.nvim 默认仍开启 `mouse_mode = true`，鼠标悬停触发需要 `vim.o.mousemoveevent = true`；本配置未设置该选项，因此当前鼠标悬停不会触发浮窗，只有键盘模式可用。
+- diffview、git-worktree、telescope-git-submodules 与 outline 只在触发命令或快捷键时加载，不占用启动时间；eagle.nvim 则在启动时加载。
 
 ### 主题与配色（`lua/plugins/colorscheme.lua`）
 
@@ -198,6 +203,7 @@ LazyVim v16 默认启用 snacks picker（默认 extra `editor.snacks_picker`）�
 | `lua/plugins/colorscheme.lua` | 新增 | 六套配色主题，默认使用 onedark |
 | `lua/plugins/diffview.lua` | 新增 | diffview.nvim：diff 与文件历史 |
 | `lua/plugins/disable.lua` | 新增 | 禁用 copilot.lua 与 blink-copilot |
+| `lua/plugins/eagle.lua` | 新增 | eagle.nvim：诊断 / LSP 信息浮窗，`<Tab>` 打开 |
 | `lua/plugins/git.lua` | 新增 | git-worktree.nvim 与 telescope-git-submodules.nvim |
 | `lua/plugins/outline.lua` | 新增 | outline.nvim |
 | `lua/plugins/rmouse.lua` | 新增 | LSP 右键（PopUp）菜单 |
@@ -227,6 +233,7 @@ LazyVim v16 默认启用 snacks picker（默认 extra `editor.snacks_picker`）�
 - `diffview.nvim`
 - `git-worktree.nvim`
 - `outline.nvim`
+- `eagle.nvim`
 - `telescope-git-submodules.nvim`
 - `telescope.nvim`（git-worktree 与 telescope-git-submodules 的依赖）
 - `toggleterm.nvim`（telescope-git-submodules 的依赖）
