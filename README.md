@@ -1,6 +1,6 @@
 # levin.nvim
 
-基于 [LazyVim](https://github.com/LazyVim/LazyVim) 的个人 Neovim 配置。以 LazyVim v16 为底座，保留其开箱即用的默认体验，并针对 Git 工作流（diff、worktree、submodule）、符号导航、诊断与 LSP 信息浮窗、配色主题与 LSP 右键菜单做了增强，同时提供 Go 语言支持；GitHub Copilot 相关插件已禁用。
+基于 [LazyVim](https://github.com/LazyVim/LazyVim) 的个人 Neovim 配置。以 LazyVim v16 为底座，保留其开箱即用的默认体验，并针对 Git 工作流（diff、worktree、submodule）、符号导航、诊断与 LSP 信息浮窗、配色主题与 LSP 右键菜单做了增强；启用 Go、Docker、JSON、Markdown 语言支持与 Claude Code 集成，GitHub Copilot 已移除。
 
 - 仓库地址（SSH）：`git@github.com:levin-design/levin.nvim.git`
 - 仓库地址（HTTPS）：<https://github.com/levin-design/levin.nvim>
@@ -21,7 +21,9 @@
 - eagle.nvim：按 `<Tab>` 在光标处打开浮动窗口，显示诊断与 LSP 悬停信息。
 - 配色主题：内置 catppuccin、tokyonight、gruvbox、kanagawa、rose-pine 与 onedark 六套主题，默认使用 onedark。
 - LSP 右键菜单：LSP 附加到缓冲区后，右键弹出菜单（PopUp）中提供定义、实现、引用、重命名与悬停操作。
-- 启用 LazyVim extras：`lang.go`（Go 语言支持）。`ai.copilot` extra 仍保留在 `lazyvim.json` 中，但 `copilot.lua` 与 `blink-copilot` 已在 `lua/plugins/disable.lua` 中禁用，当前不加载 Copilot 补全。
+- Claude Code 集成：`ai.claudecode` extra 引入 `coder/claudecode.nvim`，可在 Neovim 内切换、聚焦、恢复会话，发送缓冲区或选区内容，并接受或拒绝 diff。
+- 语言支持：启用 `lang.go`、`lang.docker`、`lang.json`、`lang.markdown` 四个语言类 extras，分别覆盖 Go、Docker、JSON、Markdown；Markdown 还包含 render-markdown.nvim 渲染与 markdown-preview.nvim 浏览器预览（端口 8888）。
+- 启用 LazyVim extras：`ai.claudecode`、`lang.docker`、`lang.go`、`lang.json`、`lang.markdown`；`ai.copilot` 已从 extras 中移除。
 
 ## 前置依赖
 
@@ -36,6 +38,8 @@
 | Nerd Font | 可选，用于显示文件类型等图标 |
 | lazygit | 可选，但 submodule 的 Git TUI 功能需要它；LazyVim 在检测到 lazygit 时会提供 `<leader>gg` / `<leader>gG` |
 | Go 工具链 | 开发或运行 Go 项目时建议安装；编辑器侧的 gopls 等工具由 Mason 自动安装 |
+| Claude Code CLI | `ai.claudecode` extra 的 `:ClaudeCode` 系列命令需要系统中已安装并登录 `claude` 命令 |
+| Node.js / yarn | 可选；`markdown-preview.nvim` 首次安装会通过 `mkdp#util#install()` 下载前端产物（需要网络），也可以用 Node.js + yarn 自行构建 |
 
 依赖缺失时，可用 `:checkhealth` 查看 LazyVim 给出的提示。
 
@@ -103,6 +107,7 @@ lazy.nvim 会自动 bootstrap，并根据 `lua/config/lazy.lua` 安装 LazyVim �
         ├── eagle.lua        # eagle.nvim 诊断 / LSP 信息浮窗
         ├── example.lua      # LazyVim starter 示例（未启用）
         ├── git.lua          # git-worktree + telescope-git-submodules
+        ├── markdonw.lua     # markdown-preview.nvim 预览参数（文件名为原样拼写）
         ├── outline.lua      # outline.nvim
         └── rmouse.lua       # LSP 右键菜单
 ```
@@ -118,6 +123,7 @@ lazy.nvim 会自动 bootstrap，并根据 `lua/config/lazy.lua` 安装 LazyVim �
 | [agoodshort/telescope-git-submodules.nvim](https://github.com/agoodshort/telescope-git-submodules.nvim) | 浏览 submodule，选中后可在 toggleterm 中打开 lazygit | `<leader>gs` → `:Telescope git_submodules`（键位存在冲突，见下文） |
 | [hedyhli/outline.nvim](https://github.com/hedyhli/outline.nvim) | 符号大纲侧边栏 | `<leader>o` 切换<br>`:Outline`、`:OutlineOpen`、`:OutlineClose` |
 | [soulis-1256/eagle.nvim](https://github.com/soulis-1256/eagle.nvim) | 在浮动窗口中显示光标处的诊断与 LSP 悬停信息 | `<Tab>` → `:EagleWin`（打开 / 进入 / 关闭）<br>`:EagleWin` 手动执行<br>`:EagleWinToggleHeaders` 切换标题栏 |
+| [iamcco/markdown-preview.nvim](https://github.com/iamcco/markdown-preview.nvim) | Markdown 浏览器预览（插件由 `lang.markdown` extra 引入，`markdonw.lua` 仅覆盖端口等参数） | `<leader>cp`（Markdown 缓冲区）→ `:MarkdownPreviewToggle`<br>`:MarkdownPreview`、`:MarkdownPreviewStop` |
 
 补充说明：
 
@@ -127,6 +133,8 @@ lazy.nvim 会自动 bootstrap，并根据 `lua/config/lazy.lua` 安装 LazyVim �
 - outline.nvim 通过 `lazy = true`、`cmd` 与 `keys` 懒加载，`opts = {}` 使用插件默认配置。
 - eagle.nvim 在启动时执行 `require("eagle").setup({ keyboard_mode = true })`，并创建普通模式 `<Tab>` → `:EagleWin` 映射。键盘模式下：光标处有诊断或 LSP 信息时按 `<Tab>` 打开浮窗，再按 `<Tab>` 进入浮窗，在浮窗内按 `<Tab>` 关闭；移动光标会关闭未聚焦的浮窗。
 - eagle.nvim 默认仍开启 `mouse_mode = true`，鼠标悬停触发需要 `vim.o.mousemoveevent = true`；本配置未设置该选项，因此当前鼠标悬停不会触发浮窗，只有键盘模式可用。
+- markdown-preview.nvim 由 `lang.markdown` extra 声明完整的 `cmd`、`build`、`keys` 与 `config`；`lua/plugins/markdonw.lua`（文件名拼写即为 `markdonw`）通过 `init` 额外设置 `vim.g.mkdp_port = "8888"`、`vim.g.mkdp_open_to_the_world = 1`、`vim.g.mkdp_echo_preview_url = 1`，即固定 8888 端口、监听所有网卡，并在打开预览时回显 URL。lazy.nvim 会按插件名合并两份配置，因此无需在 `markdonw.lua` 中重复 `cmd` / `build` / `keys`。
+- `mkdp_open_to_the_world = 1` 会让预览页可被同一网络中的其他主机访问；在不可信网络中建议改回 `0`（默认仅监听 127.0.0.1）。
 - diffview、git-worktree、telescope-git-submodules 与 outline 只在触发命令或快捷键时加载，不占用启动时间；eagle.nvim 则在启动时加载。
 
 ### 主题与配色（`lua/plugins/colorscheme.lua`）
@@ -160,22 +168,28 @@ lazy.nvim 会自动 bootstrap，并根据 `lua/config/lazy.lua` 安装 LazyVim �
 
 注意：上述命令是缓冲区本地的，而菜单项是全局的。只有在当前缓冲区也附加过 LSP 时，菜单项才能执行；在没有附加 LSP 的缓冲区中执行会得到 `E492: Not an editor command`。
 
-### 禁用 Copilot（`lua/plugins/disable.lua`）
+### Copilot 与 `disable.lua`（`lua/plugins/disable.lua`）
 
-`disable.lua` 通过 `enabled = false` 禁用 `zbirenbaum/copilot.lua` 与 `fang2hou/blink-copilot`，因此不会加载 Copilot 补全，也不再需要 `:Copilot auth`。
+`lazyvim.json` 已不再启用 `lazyvim.plugins.extras.ai.copilot`，因此 `copilot.lua` 与 `blink-copilot` 不会被安装或加载，Copilot 补全与 `:Copilot auth` 均不再使用；blink.cmp 也不会再注册 `copilot` 补全源。Claude Code 集成改由 `ai.claudecode` extra 提供。
 
-注意（已知问题）：`lazyvim.json` 仍启用了 `ai.copilot` extra，该 extra 会向 blink.cmp 注册名为 `copilot` 的补全源（模块 `blink-copilot`）。插件被禁用后该模块不在运行时路径中，实测触发补全会报 `module 'blink-copilot' not found`。若不需要 Copilot，建议从 `lazyvim.json` 的 `extras` 中移除 `lazyvim.plugins.extras.ai.copilot`，或在 blink.cmp 配置中移除 `copilot` 补全源。
+`disable.lua` 仍保留 `enabled = false` 的 `copilot.lua`、`blink-copilot` 条目，作为防止它们被其他配置重新引入的兜底；当前两者已不在 `lazy-lock.json` 中。
 
 ### 启用的 LazyVim extras（`lazyvim.json`）
 
 | Extra | 包含内容 | 用途 | 常用命令 / 快捷键 |
 | --- | --- | --- | --- |
-| `lazyvim.plugins.extras.ai.copilot` | `copilot.lua`、`blink-copilot`（已在 `disable.lua` 中禁用） | 当前不提供 Copilot 补全（见下文说明） | 无（插件未加载） |
+| `lazyvim.plugins.extras.ai.claudecode` | `coder/claudecode.nvim`（终端能力依赖 LazyVim 已内置的 snacks.nvim） | Claude Code 集成 | `<leader>ac` 切换 Claude<br>`<leader>af` 聚焦<br>`<leader>ar` 恢复会话<br>`<leader>aC` 继续会话<br>`<leader>ab` 添加当前缓冲区<br>`<leader>as` 发送选区（可视化模式）/ 在文件树中添加文件<br>`<leader>aa` 接受 diff<br>`<leader>ad` 拒绝 diff |
+| `lazyvim.plugins.extras.lang.docker` | Dockerfile / compose 的 Treesitter、`hadolint`（Mason + nvim-lint）、`dockerls`、`docker_compose_language_service` | Docker 配置支持 | LSP 快捷键沿用 LazyVim，例如 `gd`、`K`、`<leader>ca` |
 | `lazyvim.plugins.extras.lang.go` | gopls 配置、Go Treesitter 解析器、Mason 工具、conform / nvim-lint 的 Go 规则 | Go 语言支持 | LSP 快捷键沿用 LazyVim，例如 `gd` 跳转定义、`K` 悬停文档、`<leader>ca` 代码操作<br>`<leader>?` 查看当前缓冲区的全部快捷键 |
+| `lazyvim.plugins.extras.lang.json` | `SchemaStore.nvim`、`jsonls`（含 schema 校验与补全）、json5 Treesitter 解析器 | JSON / JSONC / JSON5 支持 | LSP 快捷键沿用 LazyVim |
+| `lazyvim.plugins.extras.lang.markdown` | `marksman`、`markdownlint-cli2` / `markdown-toc`（Mason）、`render-markdown.nvim`、`markdown-preview.nvim` | Markdown 编辑、渲染、预览、lint 与格式化 | `<leader>cp` 切换浏览器预览（仅 Markdown 缓冲区）<br>`<leader>um` 切换 render-markdown 渲染<br>`:MarkdownPreviewToggle`、`:MarkdownPreview`、`:MarkdownPreviewStop` |
 
-说明：启用 `lang.go` 后，Mason 会确保安装 `gopls`、`goimports`、`gofumpt`、`golangci-lint` 等工具；`conform.nvim` 使用 `goimports`、`gofumpt` 格式化 Go 代码，`nvim-lint` 使用 `golangci-lint` 做 lint。
+说明：
 
-`ai.copilot` extra 仍处于启用状态，但其中的 `copilot.lua` 与 `blink-copilot` 已在 `lua/plugins/disable.lua` 中禁用，详见上文「禁用 Copilot」（包括 blink.cmp 补全源的已知问题）。
+- `ai.claudecode` extra 只配置了 `keys`，没有配置 `cmd`；因此需要先按任一 `<leader>a*` 快捷键触发插件加载，之后 `:ClaudeCode*` 系列命令才可用。
+- 启用 `lang.go` 后，Mason 会确保安装 `gopls`、`goimports`、`gofumpt`、`golangci-lint` 等工具；`conform.nvim` 使用 `goimports`、`gofumpt` 格式化 Go 代码，`nvim-lint` 使用 `golangci-lint` 做 lint。
+- 启用 `lang.json` 后，`jsonls` 通过 `SchemaStore.nvim` 加载 JSON Schema，提供校验与补全。
+- 启用 `lang.markdown` 后，Mason 会安装 `markdownlint-cli2` 与 `markdown-toc`；`conform.nvim` 为 Markdown 配置了 `prettier`、`markdownlint-cli2`、`markdown-toc` 三个格式化器（`prettier` 需要另行安装）。`<leader>um` 由该 extra 通过 Snacks toggle 映射。
 
 ### 快捷键冲突说明
 
@@ -205,9 +219,10 @@ LazyVim v16 默认启用 snacks picker（默认 extra `editor.snacks_picker`）�
 | `lua/plugins/disable.lua` | 新增 | 禁用 copilot.lua 与 blink-copilot |
 | `lua/plugins/eagle.lua` | 新增 | eagle.nvim：诊断 / LSP 信息浮窗，`<Tab>` 打开 |
 | `lua/plugins/git.lua` | 新增 | git-worktree.nvim 与 telescope-git-submodules.nvim |
+| `lua/plugins/markdonw.lua` | 新增 | markdown-preview.nvim 的预览端口与网络参数（文件名为原样拼写） |
 | `lua/plugins/outline.lua` | 新增 | outline.nvim |
 | `lua/plugins/rmouse.lua` | 新增 | LSP 右键（PopUp）菜单 |
-| `lazyvim.json` | 修改 | 启用 `ai.copilot`、`lang.go` 两个 extra（`ai.copilot` 的插件已在 `disable.lua` 中禁用） |
+| `lazyvim.json` | 修改 | 启用 `ai.claudecode`、`lang.docker`、`lang.go`、`lang.json`、`lang.markdown` 五个 extra；`ai.copilot` 已移除 |
 | `lazy-lock.json` | 新增 | 锁定全部插件版本 |
 | `README.md` | 改写 | 由 starter 的占位说明改为本中文 README |
 | `LICENSE` | 替换 | starter 自带 Apache-2.0 模板，本仓库改为 MIT |
@@ -219,12 +234,15 @@ LazyVim v16 默认启用 snacks picker（默认 extra `editor.snacks_picker`）�
 
 ```json
 "extras": [
-  "lazyvim.plugins.extras.ai.copilot",
-  "lazyvim.plugins.extras.lang.go"
+  "lazyvim.plugins.extras.ai.claudecode",
+  "lazyvim.plugins.extras.lang.docker",
+  "lazyvim.plugins.extras.lang.go",
+  "lazyvim.plugins.extras.lang.json",
+  "lazyvim.plugins.extras.lang.markdown"
 ]
 ```
 
-文件中的 `install_version`、`version`、`news` 字段由 LazyVim 自动维护，不是手写配置。`ai.copilot` extra 仍在列表中，但对应插件已在 `lua/plugins/disable.lua` 中禁用。
+文件中的 `install_version`、`version`、`news` 字段由 LazyVim 自动维护，不是手写配置。`ai.copilot` 已从 extras 中移除，由 `ai.claudecode` 取代。
 
 ### lazy-lock.json
 
@@ -238,8 +256,13 @@ LazyVim v16 默认启用 snacks picker（默认 extra `editor.snacks_picker`）�
 - `telescope.nvim`（git-worktree 与 telescope-git-submodules 的依赖）
 - `toggleterm.nvim`（telescope-git-submodules 的依赖）
 - `gruvbox.nvim`、`kanagawa.nvim`、`onedark.nvim`、`rose-pine`（来自 `lua/plugins/colorscheme.lua`；`catppuccin` 与 `tokyonight.nvim` 原本已由 LazyVim 核心声明并锁定）
+- `claudecode.nvim`（来自 `ai.claudecode` extra）
+- `markdown-preview.nvim`、`render-markdown.nvim`（来自 `lang.markdown` extra；`markdown-preview.nvim` 另由 `markdonw.lua` 覆盖预览参数）
+- `SchemaStore.nvim`（来自 `lang.json` extra）
 
-`copilot.lua` 与 `blink-copilot` 因在 `lua/plugins/disable.lua` 中禁用，已从 `lazy-lock.json` 移除。
+`copilot.lua` 与 `blink-copilot` 已随 `ai.copilot` extra 的移除而不再出现在 `lazy-lock.json` 中；`lua/plugins/disable.lua` 中的禁用条目仅作兜底。
+
+注意：`pigeon`（`Pheon-Dev/pigeon`，一个状态栏 / winbar 模块插件）也出现在 `lazy-lock.json` 中，但当前 `lua/plugins/` 与所有启用的 extras 都没有引用它，运行时不会加载，属于残留锁定项。可以手动从 `lazy-lock.json` 删除该条并执行 `:Lazy clean`，或执行 `:Lazy update` 让 lazy.nvim 重写 lock 文件。
 
 `lazy-lock.json` 同时把 LazyVim 锁定在 v16.0.2（commit `0fa4a847929fc6beae40a3063615a58115678c34`）。LazyVim v16 默认使用 snacks picker，因此默认配置不会安装 telescope.nvim；本仓库安装它是因为新增的 Git 插件依赖 Telescope。
 
@@ -253,6 +276,8 @@ LazyVim v16 默认启用 snacks picker（默认 extra `editor.snacks_picker`）�
 | `:Mason`（或 `<leader>cm`） | 打开 LSP / 工具安装界面 |
 | `:checkhealth` | 检查 Neovim 版本、外部依赖与 Treesitter 环境 |
 | `:colorscheme <name>` | 临时切换配色，如 `:colorscheme kanagawa`（重启后恢复 `colorscheme.lua` 中的设置） |
+| `:MarkdownPreviewToggle` | 在 Markdown 缓冲区切换浏览器预览（端口 8888，监听所有网卡） |
+| `:ClaudeCode` | 切换 Claude Code（首次使用任意 `<leader>a*` 快捷键加载插件后可用） |
 
 ## 许可证
 
