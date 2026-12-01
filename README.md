@@ -1,6 +1,6 @@
 # levin.nvim
 
-基于 [LazyVim](https://github.com/LazyVim/LazyVim) 的个人 Neovim 配置。以 LazyVim v16 为底座，保留其开箱即用的默认体验，并针对 Git 工作流（diff、worktree、submodule）、符号导航、诊断与 LSP 信息浮窗、配色主题与 LSP 右键菜单做了增强；启用 Go、Docker、JSON、Markdown 语言支持与 Claude Code 集成，GitHub Copilot 已移除。
+基于 [LazyVim](https://github.com/LazyVim/LazyVim) 的个人 Neovim 配置。以 LazyVim v16 为底座，保留其开箱即用的默认体验，并针对 Git 工作流（diff、worktree、submodule）、符号导航、诊断与 LSP 信息浮窗、配色主题与 LSP 右键菜单做了增强；启用 Go、Docker、JSON、Markdown、Angular、Dart/Flutter 语言支持与 Claude Code 集成，GitHub Copilot 已移除。
 
 - 仓库地址（SSH）：`git@github.com:levin-design/levin.nvim.git`
 - 仓库地址（HTTPS）：<https://github.com/levin-design/levin.nvim>
@@ -22,8 +22,9 @@
 - 配色主题：内置 catppuccin、tokyonight、gruvbox、kanagawa、rose-pine 与 onedark 六套主题，默认使用 onedark。
 - LSP 右键菜单：LSP 附加到缓冲区后，右键弹出菜单（PopUp）中提供定义、实现、引用、重命名与悬停操作。
 - Claude Code 集成：`ai.claudecode` extra 引入 `coder/claudecode.nvim`，可在 Neovim 内切换、聚焦、恢复会话，发送缓冲区或选区内容，并接受或拒绝 diff。
-- 语言支持：启用 `lang.go`、`lang.docker`、`lang.json`、`lang.markdown` 四个语言类 extras，分别覆盖 Go、Docker、JSON、Markdown；Markdown 还包含 render-markdown.nvim 渲染与 markdown-preview.nvim 浏览器预览（端口 8888）。
-- 启用 LazyVim extras：`ai.claudecode`、`lang.docker`、`lang.go`、`lang.json`、`lang.markdown`；`ai.copilot` 已从 extras 中移除。
+- 语言支持：启用 `lang.go`、`lang.docker`、`lang.json`、`lang.markdown`、`lang.angular`、`lang.dart` 六个语言类 extras，分别覆盖 Go、Docker、JSON、Markdown、Angular、Dart/Flutter；Markdown 还包含 render-markdown.nvim 渲染与 markdown-preview.nvim 浏览器预览（端口 8888）。
+- Flutter 开发：`lang.dart` + `dap.core` extras 配合 flutter-tools.nvim，提供 dartls LSP、widget guides、热重载、设备管理与 DAP 断点调试；SDK 安装在 `~/flutter`。
+- 启用 LazyVim extras：`ai.claudecode`、`dap.core`、`lang.angular`、`lang.dart`、`lang.docker`、`lang.go`、`lang.json`、`lang.markdown`；`ai.copilot` 已从 extras 中移除。
 
 ## 前置依赖
 
@@ -40,6 +41,8 @@
 | Go 工具链 | 开发或运行 Go 项目时建议安装；编辑器侧的 gopls 等工具由 Mason 自动安装 |
 | Claude Code CLI | `ai.claudecode` extra 的 `:ClaudeCode` 系列命令需要系统中已安装并登录 `claude` 命令 |
 | Node.js / yarn | 可选；`markdown-preview.nvim` 首次安装会通过 `mkdp#util#install()` 下载前端产物（需要网络），也可以用 Node.js + yarn 自行构建 |
+| Flutter SDK | Dart/Flutter 开发需要，本配置按 `~/flutter` 查找；安装方法见下文「Flutter 开发环境」 |
+| Flutter 目标平台工具链 | 可选；例如 Linux 桌面需要 `clang`、`ninja-build`、`pkg-config`、GTK3 开发包，Android 需要 Android SDK，Web 需要 Chrome |
 
 依赖缺失时，可用 `:checkhealth` 查看 LazyVim 给出的提示。
 
@@ -82,6 +85,44 @@ lazy.nvim 会自动 bootstrap，并根据 `lua/config/lazy.lua` 安装 LazyVim �
 
 完成后重启 Neovim 使配置完全生效。
 
+### 4. Flutter 开发环境（可选）
+
+本配置假定 Flutter SDK 位于 `~/flutter`（`lua/plugins/flutter.lua` 中通过 `flutter_path` 显式指定）。安装方式：
+
+```sh
+# 下载官方 Linux 稳定版（版本号可在 releases_linux.json 中查看）
+curl -fL -o /tmp/flutter.tar.xz \
+  https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.1-stable.tar.xz
+tar -xf /tmp/flutter.tar.xz -C ~/
+
+# 加入 PATH（追加到 ~/.bashrc）
+echo 'export PATH="$HOME/flutter/bin:$PATH"' >> ~/.bashrc
+```
+
+如果 SDK 装在别处，请同步修改 `lua/plugins/flutter.lua` 中的 `flutter_path`。
+
+安装后检查环境：
+
+```sh
+flutter doctor
+```
+
+编辑器侧由 Mason 自动处理的部分：
+
+- `dartls` 由 flutter-tools.nvim 启动（`lua/plugins/flutter.lua` 已禁用 LazyVim `lang.dart` 默认的 dartls，避免重复 attach）；纯 Dart 项目同样可用。
+- Dart 格式化使用 `conform.nvim` 的 `dart_format`。
+- Treesitter 的 `dart` 解析器在首次打开 `.dart` 文件时自动安装。
+
+目标平台说明：Linux desktop 工具链（`clang`、`ninja-build`、`pkg-config`、GTK3 开发包）已安装，`flutter build linux` 可以正常构建；Android SDK 与 Chrome 尚未配置，Android / Web 目标暂不可用。`flutter doctor` 提示缺少 `eglinfo`（`mesa-utils`），仅为警告，不影响构建与运行。
+
+#### 打开已有项目前先 `flutter pub get`
+
+dartls 依赖项目根目录下的 `.dart_tool/package_config.json` 解析 `package:` 导入，该文件由 `flutter pub get` 生成。缺少它时，`import 'package:flutter/material.dart'` 之类的语句会被报成 "Target of URI doesn't exist"，随后 `Widget`、`MaterialApp`、`Colors` 等符号全部显示为未定义，整个文件标红。
+
+- 从 VSCode 迁移过来时最常见：VSCode 的 Dart 插件在打开项目时会自动执行 pub get，flutter-tools.nvim 不会。克隆或拉取项目后，先在项目根目录运行 `flutter pub get`。
+- 修改 `pubspec.yaml` 并保存时，flutter-tools 会自动触发 pub get。
+- 已经打开的项目补跑 pub get 后，执行 `:FlutterLspRestart`（或 `<leader>Fl`）刷新诊断，或重新打开文件。
+
 ## 目录结构
 
 ```text
@@ -106,6 +147,7 @@ lazy.nvim 会自动 bootstrap，并根据 `lua/config/lazy.lua` 安装 LazyVim �
         ├── disable.lua      # 禁用 copilot.lua 与 blink-copilot
         ├── eagle.lua        # eagle.nvim 诊断 / LSP 信息浮窗
         ├── example.lua      # LazyVim starter 示例（未启用）
+        ├── flutter.lua      # flutter-tools.nvim（Dart / Flutter LSP、运行与调试）
         ├── git.lua          # git-worktree + telescope-git-submodules
         ├── markdonw.lua     # markdown-preview.nvim 预览参数（文件名为原样拼写）
         ├── outline.lua      # outline.nvim
@@ -124,6 +166,7 @@ lazy.nvim 会自动 bootstrap，并根据 `lua/config/lazy.lua` 安装 LazyVim �
 | [hedyhli/outline.nvim](https://github.com/hedyhli/outline.nvim) | 符号大纲侧边栏 | `<leader>o` 切换<br>`:Outline`、`:OutlineOpen`、`:OutlineClose` |
 | [soulis-1256/eagle.nvim](https://github.com/soulis-1256/eagle.nvim) | 在浮动窗口中显示光标处的诊断与 LSP 悬停信息 | `<Tab>` → `:EagleWin`（打开 / 进入 / 关闭）<br>`:EagleWin` 手动执行<br>`:EagleWinToggleHeaders` 切换标题栏 |
 | [iamcco/markdown-preview.nvim](https://github.com/iamcco/markdown-preview.nvim) | Markdown 浏览器预览（插件由 `lang.markdown` extra 引入，`markdonw.lua` 仅覆盖端口等参数） | `<leader>cp`（Markdown 缓冲区）→ `:MarkdownPreviewToggle`<br>`:MarkdownPreview`、`:MarkdownPreviewStop` |
+| [nvim-flutter/flutter-tools.nvim](https://github.com/nvim-flutter/flutter-tools.nvim) | Dart / Flutter 开发：LSP、运行、热重载、设备管理、DAP 调试 | `<leader>Fr` 运行<br>`<leader>FR` 热重载<br>`<leader>Fh` 热重启<br>`<leader>Fq` 退出运行<br>`<leader>Fd` 设备列表<br>`<leader>Fe` 模拟器列表<br>`<leader>Fo` Flutter 大纲<br>`<leader>Fl` 重启 LSP |
 
 补充说明：
 
@@ -135,6 +178,8 @@ lazy.nvim 会自动 bootstrap，并根据 `lua/config/lazy.lua` 安装 LazyVim �
 - eagle.nvim 默认仍开启 `mouse_mode = true`，鼠标悬停触发需要 `vim.o.mousemoveevent = true`；本配置未设置该选项，因此当前鼠标悬停不会触发浮窗，只有键盘模式可用。
 - markdown-preview.nvim 由 `lang.markdown` extra 声明完整的 `cmd`、`build`、`keys` 与 `config`；`lua/plugins/markdonw.lua`（文件名拼写即为 `markdonw`）通过 `init` 额外设置 `vim.g.mkdp_port = "8888"`、`vim.g.mkdp_open_to_the_world = 1`、`vim.g.mkdp_echo_preview_url = 1`，即固定 8888 端口、监听所有网卡，并在打开预览时回显 URL。lazy.nvim 会按插件名合并两份配置，因此无需在 `markdonw.lua` 中重复 `cmd` / `build` / `keys`。
 - `mkdp_open_to_the_world = 1` 会让预览页可被同一网络中的其他主机访问；在不可信网络中建议改回 `0`（默认仅监听 127.0.0.1）。
+- flutter-tools.nvim 在 `ft=dart` 时加载，配置了 `flutter_path = ~/flutter/bin/flutter`、widget guides、自动关闭标签、状态栏设备信息，并通过 `run_via_dap = true` 把运行交给 nvim-dap。LSP 能力复用 blink.cmp 的 `get_lsp_capabilities()`；Neovim 0.12 下颜色高亮改用 `vim.lsp.document_color`，因此未传已废弃的 `lsp.color`。
+- 为避免同一个 buffer 上出现两个 LSP client，`lua/plugins/flutter.lua` 将 LazyVim `lang.dart` extra 默认启用的 `dartls` 设为 `enabled = false`，由 flutter-tools 统一启动 LSP。
 - diffview、git-worktree、telescope-git-submodules 与 outline 只在触发命令或快捷键时加载，不占用启动时间；eagle.nvim 则在启动时加载。
 
 ### 主题与配色（`lua/plugins/colorscheme.lua`）
@@ -179,6 +224,9 @@ lazy.nvim 会自动 bootstrap，并根据 `lua/config/lazy.lua` 安装 LazyVim �
 | Extra | 包含内容 | 用途 | 常用命令 / 快捷键 |
 | --- | --- | --- | --- |
 | `lazyvim.plugins.extras.ai.claudecode` | `coder/claudecode.nvim`（终端能力依赖 LazyVim 已内置的 snacks.nvim） | Claude Code 集成 | `<leader>ac` 切换 Claude<br>`<leader>af` 聚焦<br>`<leader>ar` 恢复会话<br>`<leader>aC` 继续会话<br>`<leader>ab` 添加当前缓冲区<br>`<leader>as` 发送选区（可视化模式）/ 在文件树中添加文件<br>`<leader>aa` 接受 diff<br>`<leader>ad` 拒绝 diff |
+| `lazyvim.plugins.extras.dap.core` | `nvim-dap`、`nvim-dap-ui`、`nvim-dap-virtual-text`、`mason-nvim-dap` | 调试器核心；Flutter 调试依赖它 | `<leader>db` 断点<br>`<leader>dc` 继续<br>`<leader>du` 调试 UI<br>`<leader>dr` REPL |
+| `lazyvim.plugins.extras.lang.angular` | `angularls`、Angular Treesitter、格式化与 lint | Angular 支持 | LSP 快捷键沿用 LazyVim |
+| `lazyvim.plugins.extras.lang.dart` | `dartls`、dart Treesitter、`dart_format`、`neotest-dart` | Dart / Flutter 基础支持（LSP 实际由 flutter-tools 接管，见上文） | LSP 快捷键沿用 LazyVim |
 | `lazyvim.plugins.extras.lang.docker` | Dockerfile / compose 的 Treesitter、`hadolint`（Mason + nvim-lint）、`dockerls`、`docker_compose_language_service` | Docker 配置支持 | LSP 快捷键沿用 LazyVim，例如 `gd`、`K`、`<leader>ca` |
 | `lazyvim.plugins.extras.lang.go` | gopls 配置、Go Treesitter 解析器、Mason 工具、conform / nvim-lint 的 Go 规则 | Go 语言支持 | LSP 快捷键沿用 LazyVim，例如 `gd` 跳转定义、`K` 悬停文档、`<leader>ca` 代码操作<br>`<leader>?` 查看当前缓冲区的全部快捷键 |
 | `lazyvim.plugins.extras.lang.json` | `SchemaStore.nvim`、`jsonls`（含 schema 校验与补全）、json5 Treesitter 解析器 | JSON / JSONC / JSON5 支持 | LSP 快捷键沿用 LazyVim |
@@ -190,6 +238,8 @@ lazy.nvim 会自动 bootstrap，并根据 `lua/config/lazy.lua` 安装 LazyVim �
 - 启用 `lang.go` 后，Mason 会确保安装 `gopls`、`goimports`、`gofumpt`、`golangci-lint` 等工具；`conform.nvim` 使用 `goimports`、`gofumpt` 格式化 Go 代码，`nvim-lint` 使用 `golangci-lint` 做 lint。
 - 启用 `lang.json` 后，`jsonls` 通过 `SchemaStore.nvim` 加载 JSON Schema，提供校验与补全。
 - 启用 `lang.markdown` 后，Mason 会安装 `markdownlint-cli2` 与 `markdown-toc`；`conform.nvim` 为 Markdown 配置了 `prettier`、`markdownlint-cli2`、`markdown-toc` 三个格式化器（`prettier` 需要另行安装）。`<leader>um` 由该 extra 通过 Snacks toggle 映射。
+- 启用 `dap.core` 后，`mason-nvim-dap` 会按语言自动安装调试适配器（例如 Go 的 `delve`）；Flutter 的 DAP 配置由 flutter-tools.nvim 自动注册到 `dap.configurations.dart`。
+- `lang.dart` 的 `dartls` 在本配置中被关闭（见 `flutter.lua`），Dart / Flutter 项目的 LSP 由 flutter-tools.nvim 启动；`dart_format` 与 `neotest-dart` 仍由该 extra 提供。
 
 ### 快捷键冲突说明
 
@@ -218,11 +268,12 @@ LazyVim v16 默认启用 snacks picker（默认 extra `editor.snacks_picker`）�
 | `lua/plugins/diffview.lua` | 新增 | diffview.nvim：diff 与文件历史 |
 | `lua/plugins/disable.lua` | 新增 | 禁用 copilot.lua 与 blink-copilot |
 | `lua/plugins/eagle.lua` | 新增 | eagle.nvim：诊断 / LSP 信息浮窗，`<Tab>` 打开 |
+| `lua/plugins/flutter.lua` | 新增 | flutter-tools.nvim：Dart / Flutter LSP、运行、热重载与调试；禁用重复的 `dartls` |
 | `lua/plugins/git.lua` | 新增 | git-worktree.nvim 与 telescope-git-submodules.nvim |
 | `lua/plugins/markdonw.lua` | 新增 | markdown-preview.nvim 的预览端口与网络参数（文件名为原样拼写） |
 | `lua/plugins/outline.lua` | 新增 | outline.nvim |
 | `lua/plugins/rmouse.lua` | 新增 | LSP 右键（PopUp）菜单 |
-| `lazyvim.json` | 修改 | 启用 `ai.claudecode`、`lang.docker`、`lang.go`、`lang.json`、`lang.markdown` 五个 extra；`ai.copilot` 已移除 |
+| `lazyvim.json` | 修改 | 启用 `ai.claudecode`、`dap.core`、`lang.angular`、`lang.dart`、`lang.docker`、`lang.go`、`lang.json`、`lang.markdown` 八个 extra；`ai.copilot` 已移除 |
 | `lazy-lock.json` | 新增 | 锁定全部插件版本 |
 | `README.md` | 改写 | 由 starter 的占位说明改为本中文 README |
 | `LICENSE` | 替换 | starter 自带 Apache-2.0 模板，本仓库改为 MIT |
@@ -235,6 +286,9 @@ LazyVim v16 默认启用 snacks picker（默认 extra `editor.snacks_picker`）�
 ```json
 "extras": [
   "lazyvim.plugins.extras.ai.claudecode",
+  "lazyvim.plugins.extras.dap.core",
+  "lazyvim.plugins.extras.lang.angular",
+  "lazyvim.plugins.extras.lang.dart",
   "lazyvim.plugins.extras.lang.docker",
   "lazyvim.plugins.extras.lang.go",
   "lazyvim.plugins.extras.lang.json",
@@ -259,6 +313,8 @@ LazyVim v16 默认启用 snacks picker（默认 extra `editor.snacks_picker`）�
 - `claudecode.nvim`（来自 `ai.claudecode` extra）
 - `markdown-preview.nvim`、`render-markdown.nvim`（来自 `lang.markdown` extra；`markdown-preview.nvim` 另由 `markdonw.lua` 覆盖预览参数）
 - `SchemaStore.nvim`（来自 `lang.json` extra）
+- `flutter-tools.nvim`（来自 `lua/plugins/flutter.lua`）
+- `nvim-dap`、`nvim-dap-ui`、`nvim-dap-virtual-text`、`nvim-dap-go`、`mason-nvim-dap.nvim`、`nvim-nio`（来自 `dap.core` extra 及其传递依赖）
 
 `copilot.lua` 与 `blink-copilot` 已随 `ai.copilot` extra 的移除而不再出现在 `lazy-lock.json` 中；`lua/plugins/disable.lua` 中的禁用条目仅作兜底。
 
@@ -278,6 +334,9 @@ LazyVim v16 默认启用 snacks picker（默认 extra `editor.snacks_picker`）�
 | `:colorscheme <name>` | 临时切换配色，如 `:colorscheme kanagawa`（重启后恢复 `colorscheme.lua` 中的设置） |
 | `:MarkdownPreviewToggle` | 在 Markdown 缓冲区切换浏览器预览（端口 8888，监听所有网卡） |
 | `:ClaudeCode` | 切换 Claude Code（首次使用任意 `<leader>a*` 快捷键加载插件后可用） |
+| `:FlutterRun` / `:FlutterQuit` | 运行 / 停止当前 Flutter 项目（也可用 `<leader>Fr` / `<leader>Fq`） |
+| `:FlutterReload` / `:FlutterRestart` | 热重载 / 热重启（`<leader>FR` / `<leader>Fh`） |
+| `:FlutterDevices` / `:FlutterEmulators` | 选择运行设备 / 模拟器 |
 
 ## 许可证
 
